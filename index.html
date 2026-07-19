@@ -1,0 +1,541 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Check your GitHub commit and contribution streaks: current streak, longest streak, and a contribution heatmap for the last year.">
+<title>GH Streaks</title>
+<link rel="icon" href="data:image/svg+xml,<svg xmlns=%22http://www.w3.org/2000/svg%22 viewBox=%220 0 100 100%22><text y=%22.9em%22 font-size=%2290%22>%F0%9F%94%A5</text></svg>">
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #656d76;
+    --tile-bg: #f6f8fa;
+    --border: #d0d7de;
+    --accent: #216e39;
+    --level-0: #ebedf0;
+    --level-1: #9be9a8;
+    --level-2: #40c463;
+    --level-3: #30a14e;
+    --level-4: #216e39;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --tile-bg: #161b22;
+      --border: #30363d;
+      --accent: #39d353;
+      --level-0: #161b22;
+      --level-1: #0e4429;
+      --level-2: #006d32;
+      --level-3: #26a641;
+      --level-4: #39d353;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    padding: 2rem 1rem 4rem;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+  }
+
+  .wrap {
+    max-width: 900px;
+    margin: 0 auto;
+  }
+
+  header {
+    text-align: center;
+    margin-bottom: 2rem;
+  }
+
+  h1 {
+    margin: 0 0 0.25rem;
+    font-size: 2rem;
+  }
+
+  .tagline {
+    margin: 0;
+    color: var(--muted);
+  }
+
+  .search-row {
+    display: flex;
+    gap: 0.5rem;
+    max-width: 420px;
+    margin: 1.5rem auto 2rem;
+  }
+
+  input[type="text"] {
+    flex: 1;
+    padding: 0.6rem 0.8rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--tile-bg);
+    color: var(--fg);
+    font-size: 1rem;
+  }
+
+  button {
+    padding: 0.6rem 1.1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 1rem;
+    cursor: pointer;
+  }
+
+  button:hover { opacity: 0.9; }
+  button:disabled { opacity: 0.6; cursor: default; }
+
+  .status {
+    text-align: center;
+    min-height: 1.5rem;
+    margin-bottom: 1rem;
+  }
+
+  .status.error { color: #cf222e; }
+
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+    gap: 1rem;
+    margin-bottom: 2rem;
+  }
+
+  .tile {
+    background: var(--tile-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.2rem;
+    text-align: center;
+  }
+
+  .tile .value {
+    font-size: 2.2rem;
+    font-weight: 700;
+    line-height: 1;
+  }
+
+  .tile .label {
+    margin-top: 0.4rem;
+    color: var(--muted);
+    font-size: 0.9rem;
+  }
+
+  .tile .sub {
+    margin-top: 0.3rem;
+    color: var(--muted);
+    font-size: 0.8rem;
+  }
+
+  .heatmap-scroll {
+    overflow-x: auto;
+    padding-bottom: 0.5rem;
+  }
+
+  .heatmap-inner {
+    display: inline-block;
+  }
+
+  .months {
+    display: grid;
+    grid-auto-flow: column;
+    grid-auto-columns: 13px;
+    font-size: 0.75rem;
+    color: var(--muted);
+    margin-bottom: 0.25rem;
+    margin-left: 20px;
+  }
+
+  .grid {
+    display: grid;
+    grid-template-rows: repeat(7, 11px);
+    grid-auto-flow: column;
+    grid-auto-columns: 11px;
+    gap: 2px;
+    margin-left: 20px;
+  }
+
+  .cell {
+    width: 11px;
+    height: 11px;
+    border-radius: 2px;
+    background: var(--level-0);
+  }
+
+  .cell.level-0 { background: var(--level-0); }
+  .cell.level-1 { background: var(--level-1); }
+  .cell.level-2 { background: var(--level-2); }
+  .cell.level-3 { background: var(--level-3); }
+  .cell.level-4 { background: var(--level-4); }
+
+  footer {
+    text-align: center;
+    color: var(--muted);
+    font-size: 0.85rem;
+    margin-top: 3rem;
+  }
+
+  footer a { color: inherit; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>GH Streaks</h1>
+    <p class="tagline">Track your GitHub commit and contribution streaks at a glance.</p>
+  </header>
+
+  <div class="search-row">
+    <input type="text" id="username" placeholder="GitHub username" autocomplete="off" spellcheck="false">
+    <button id="checkBtn">Check streak</button>
+  </div>
+
+  <div class="status" id="status"></div>
+
+  <div class="tiles" id="tiles" hidden>
+    <div class="tile">
+      <div class="value" id="currentStreak">-</div>
+      <div class="label">Current streak</div>
+      <div class="sub" id="currentStreakSub"></div>
+    </div>
+    <div class="tile">
+      <div class="value" id="longestStreak">-</div>
+      <div class="label">Longest streak</div>
+      <div class="sub" id="longestStreakSub"></div>
+    </div>
+    <div class="tile">
+      <div class="value" id="totalYear">-</div>
+      <div class="label">Contributions (last year)</div>
+      <div class="sub"></div>
+    </div>
+  </div>
+
+  <div class="heatmap-scroll" id="heatmapWrap" hidden>
+    <div class="heatmap-inner">
+      <div class="months" id="months"></div>
+      <div class="grid" id="grid"></div>
+    </div>
+  </div>
+
+  <footer>
+    Data from the
+    <a href="https://github.com/jogruber/github-contributions-api" target="_blank" rel="noopener">jogruber github-contributions-api</a>.
+  </footer>
+</div>
+
+<script>
+(function () {
+  const API_BASE = 'https://github-contributions-api.jogruber.de/v4/';
+  const usernameInput = document.getElementById('username');
+  const checkBtn = document.getElementById('checkBtn');
+  const statusEl = document.getElementById('status');
+  const tilesEl = document.getElementById('tiles');
+  const heatmapWrap = document.getElementById('heatmapWrap');
+  const gridEl = document.getElementById('grid');
+  const monthsEl = document.getElementById('months');
+
+  const currentStreakEl = document.getElementById('currentStreak');
+  const currentStreakSubEl = document.getElementById('currentStreakSub');
+  const longestStreakEl = document.getElementById('longestStreak');
+  const longestStreakSubEl = document.getElementById('longestStreakSub');
+  const totalYearEl = document.getElementById('totalYear');
+
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // Returns local YYYY-MM-DD, timezone-safe (no UTC conversion).
+  function toLocalDateString(date) {
+    const y = date.getFullYear();
+    const m = String(date.getMonth() + 1).padStart(2, '0');
+    const d = String(date.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  }
+
+  function addDays(dateStr, delta) {
+    const [y, m, d] = dateStr.split('-').map(Number);
+    const dt = new Date(y, m - 1, d);
+    dt.setDate(dt.getDate() + delta);
+    return toLocalDateString(dt);
+  }
+
+  function todayLocal() {
+    return toLocalDateString(new Date());
+  }
+
+  // Computes current streak, longest streak, and total for the last year
+  // from a flat array of { date, count } (sorted ascending by date, no gaps assumed).
+  function computeStreaks(contributions) {
+    const byDate = new Map();
+    for (const c of contributions) {
+      byDate.set(c.date, c.count);
+    }
+
+    const today = todayLocal();
+    let anchor = today;
+    if ((byDate.get(today) || 0) === 0) {
+      anchor = addDays(today, -1);
+    }
+
+    let currentStreak = 0;
+    let currentEnd = null;
+    let cursor = anchor;
+    while (byDate.has(cursor) && byDate.get(cursor) > 0) {
+      if (currentStreak === 0) currentEnd = cursor;
+      currentStreak++;
+      cursor = addDays(cursor, -1);
+    }
+    const currentStart = currentStreak > 0 ? cursor && addDays(cursor, 1) : null;
+
+    const sortedDates = [...byDate.keys()].sort();
+    let longestStreak = 0;
+    let longestStart = null;
+    let longestEnd = null;
+    let runStreak = 0;
+    let runStart = null;
+    let prevDate = null;
+
+    for (const date of sortedDates) {
+      const count = byDate.get(date);
+      if (count > 0) {
+        if (runStreak === 0 || prevDate !== addDays(date, -1)) {
+          runStreak = 1;
+          runStart = date;
+        } else {
+          runStreak++;
+        }
+        if (runStreak > longestStreak) {
+          longestStreak = runStreak;
+          longestStart = runStart;
+          longestEnd = date;
+        }
+      } else {
+        runStreak = 0;
+      }
+      prevDate = date;
+    }
+
+    const oneYearAgo = addDays(today, -364);
+    let totalLastYear = 0;
+    for (const [date, count] of byDate.entries()) {
+      if (date >= oneYearAgo && date <= today) {
+        totalLastYear += count;
+      }
+    }
+
+    return {
+      currentStreak,
+      currentStart,
+      currentEnd,
+      longestStreak,
+      longestStart,
+      longestEnd,
+      totalLastYear,
+    };
+  }
+
+  function setStatus(message, isError) {
+    statusEl.textContent = message || '';
+    statusEl.classList.toggle('error', !!isError);
+  }
+
+  function renderHeatmap(contributions) {
+    const byDate = new Map();
+    for (const c of contributions) {
+      byDate.set(c.date, c);
+    }
+
+    const today = todayLocal();
+    const days = [];
+    for (let i = 364; i >= 0; i--) {
+      const date = addDays(today, -i);
+      const entry = byDate.get(date);
+      days.push({
+        date,
+        count: entry ? entry.count : 0,
+        level: entry ? entry.level : 0,
+      });
+    }
+
+    // Pad the front so the grid starts on a Sunday.
+    const firstDow = new Date(days[0].date + 'T00:00:00').getDay();
+    const padded = new Array(firstDow).fill(null).concat(days);
+
+    gridEl.innerHTML = '';
+    monthsEl.innerHTML = '';
+
+    const weekCount = Math.ceil(padded.length / 7);
+    let lastMonth = -1;
+
+    for (let w = 0; w < weekCount; w++) {
+      for (let dow = 0; dow < 7; dow++) {
+        const idx = w * 7 + dow;
+        const day = padded[idx];
+        const cell = document.createElement('div');
+        if (!day) {
+          cell.className = 'cell';
+          cell.style.background = 'transparent';
+        } else {
+          cell.className = `cell level-${day.level}`;
+          const plural = day.count === 1 ? '' : 's';
+          cell.title = `${day.count} contribution${plural} on ${day.date}`;
+          if (dow === 0 || idx === firstDow) {
+            const month = new Date(day.date + 'T00:00:00').getMonth();
+            if (month !== lastMonth) {
+              lastMonth = month;
+              const label = document.createElement('div');
+              label.textContent = MONTH_NAMES[month];
+              label.style.gridColumn = String(w + 1);
+              monthsEl.appendChild(label);
+            }
+          }
+        }
+        gridEl.appendChild(cell);
+      }
+    }
+
+    heatmapWrap.hidden = false;
+  }
+
+  async function fetchContributions(username) {
+    const res = await fetch(API_BASE + encodeURIComponent(username) + '?y=all');
+    if (!res.ok) {
+      if (res.status === 404) {
+        throw new Error(`User "${username}" not found.`);
+      }
+      throw new Error(`Failed to fetch contributions (status ${res.status}).`);
+    }
+    const data = await res.json();
+    if (!data || !Array.isArray(data.contributions)) {
+      throw new Error('Unexpected response from the contributions API.');
+    }
+    return data.contributions;
+  }
+
+  function formatRange(start, end) {
+    if (!start || !end) return '';
+    return start === end ? start : `${start} - ${end}`;
+  }
+
+  async function runCheck(username) {
+    username = (username || '').trim();
+    if (!username) {
+      setStatus('Please enter a GitHub username.', true);
+      return;
+    }
+
+    localStorage.setItem('gh-streaks-username', username);
+    checkBtn.disabled = true;
+    tilesEl.hidden = true;
+    heatmapWrap.hidden = true;
+    setStatus('Loading...', false);
+
+    try {
+      const contributions = await fetchContributions(username);
+      const stats = computeStreaks(contributions);
+
+      currentStreakEl.textContent = stats.currentStreak;
+      currentStreakSubEl.textContent = stats.currentStreak > 0
+        ? formatRange(stats.currentStart, stats.currentEnd)
+        : 'No active streak';
+
+      longestStreakEl.textContent = stats.longestStreak;
+      longestStreakSubEl.textContent = stats.longestStreak > 0
+        ? formatRange(stats.longestStart, stats.longestEnd)
+        : '';
+
+      totalYearEl.textContent = stats.totalLastYear;
+
+      tilesEl.hidden = false;
+      renderHeatmap(contributions);
+      setStatus('', false);
+    } catch (err) {
+      setStatus(err.message || 'Something went wrong.', true);
+    } finally {
+      checkBtn.disabled = false;
+    }
+  }
+
+  function getInitialUsername() {
+    const params = new URLSearchParams(location.search);
+    const fromQuery = params.get('user');
+    if (fromQuery && fromQuery.trim()) return fromQuery.trim();
+
+    const stored = localStorage.getItem('gh-streaks-username');
+    if (stored && stored.trim()) return stored.trim();
+
+    return 'greg606';
+  }
+
+  checkBtn.addEventListener('click', () => runCheck(usernameInput.value));
+  usernameInput.addEventListener('keydown', (e) => {
+    if (e.key === 'Enter') runCheck(usernameInput.value);
+  });
+
+  const initialUsername = getInitialUsername();
+  usernameInput.value = initialUsername;
+  if (location.hash !== '#test') {
+    runCheck(initialUsername);
+  }
+
+  // Self-test: run with location.hash === '#test'
+  function selfTest() {
+    const today = todayLocal();
+    const yesterday = addDays(today, -1);
+    const twoDaysAgo = addDays(today, -2);
+    const threeDaysAgo = addDays(today, -3);
+
+    // Fixture 1: streak of 3 ending yesterday, today has no contribution yet.
+    const fixture1 = [
+      { date: threeDaysAgo, count: 2 },
+      { date: twoDaysAgo, count: 1 },
+      { date: yesterday, count: 5 },
+      { date: today, count: 0 },
+    ];
+    const result1 = computeStreaks(fixture1);
+    console.assert(result1.currentStreak === 3, 'Fixture 1: expected current streak 3, got ' + result1.currentStreak);
+
+    // Fixture 2: streak broken two days ago, no current streak.
+    const fixture2 = [
+      { date: threeDaysAgo, count: 3 },
+      { date: twoDaysAgo, count: 0 },
+      { date: yesterday, count: 0 },
+      { date: today, count: 0 },
+    ];
+    const result2 = computeStreaks(fixture2);
+    console.assert(result2.currentStreak === 0, 'Fixture 2: expected current streak 0, got ' + result2.currentStreak);
+
+    // Fixture 3: longest streak is earlier and longer than the current one.
+    const fixture3 = [
+      { date: addDays(today, -10), count: 1 },
+      { date: addDays(today, -9), count: 1 },
+      { date: addDays(today, -8), count: 1 },
+      { date: addDays(today, -7), count: 1 },
+      { date: addDays(today, -6), count: 0 },
+      { date: twoDaysAgo, count: 1 },
+      { date: yesterday, count: 1 },
+      { date: today, count: 1 },
+    ];
+    const result3 = computeStreaks(fixture3);
+    console.assert(result3.longestStreak === 4, 'Fixture 3: expected longest streak 4, got ' + result3.longestStreak);
+    console.assert(result3.currentStreak === 3, 'Fixture 3: expected current streak 3, got ' + result3.currentStreak);
+
+    console.log('selfTest complete');
+  }
+
+  if (location.hash === '#test') {
+    selfTest();
+  }
+})();
+</script>
+</body>
+</html>
