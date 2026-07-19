@@ -1,0 +1,36 @@
+services:
+  app:
+    build: .
+    restart: unless-stopped
+    env_file: .env
+    volumes:
+      # Named volume: Docker seeds it from the image path (owned by the non-root
+      # "node" user), so the container can create the SQLite file on a clean host.
+      # A host bind mount would be created root-owned and break writes.
+      - app_data:/app/data
+    # Bind to loopback only: the app is never exposed publicly, only via Caddy.
+    ports:
+      - "127.0.0.1:3000:3000"
+    expose:
+      - "3000"
+
+  caddy:
+    image: caddy:2-alpine
+    restart: unless-stopped
+    depends_on:
+      - app
+    environment:
+      # Deployment sets this, e.g. gh-streaks.88-198-24-124.sslip.io
+      SITE_ADDRESS: ${SITE_ADDRESS:-:80}
+    ports:
+      - "80:80"
+      - "443:443"
+    volumes:
+      - ./Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+
+volumes:
+  app_data:
+  caddy_data:
+  caddy_config:

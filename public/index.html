@@ -1,0 +1,275 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="description" content="Track your GitHub contribution streaks: current streak, longest streak, heatmaps, charts, comparisons, and a badge for your README.">
+<meta name="theme-color" content="#ffffff" media="(prefers-color-scheme: light)">
+<meta name="theme-color" content="#0d1117" media="(prefers-color-scheme: dark)">
+<title>GH Streaks</title>
+<link rel="icon" href="/icon.svg">
+<link rel="manifest" href="/manifest.json">
+<style>
+  :root {
+    --bg: #ffffff;
+    --fg: #1f2328;
+    --muted: #656d76;
+    --tile-bg: #f6f8fa;
+    --border: #d0d7de;
+    --accent: #216e39;
+    --accent-strong: #1a5e30;
+    --danger: #cf222e;
+    --level-0: #ebedf0;
+    --level-1: #9be9a8;
+    --level-2: #40c463;
+    --level-3: #30a14e;
+    --level-4: #216e39;
+    --bar: #30a14e;
+  }
+
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --bg: #0d1117;
+      --fg: #e6edf3;
+      --muted: #8b949e;
+      --tile-bg: #161b22;
+      --border: #30363d;
+      --accent: #238636;
+      --accent-strong: #2ea043;
+      --danger: #f85149;
+      --level-0: #161b22;
+      --level-1: #0e4429;
+      --level-2: #006d32;
+      --level-3: #26a641;
+      --level-4: #39d353;
+      --bar: #39d353;
+    }
+  }
+
+  * { box-sizing: border-box; }
+
+  body {
+    margin: 0;
+    background: var(--bg);
+    color: var(--fg);
+    font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji";
+    line-height: 1.5;
+  }
+
+  a { color: var(--accent-strong); }
+  @media (prefers-color-scheme: dark) { a { color: #58a6ff; } }
+
+  /* Header bar */
+  .appbar {
+    border-bottom: 1px solid var(--border);
+    background: var(--bg);
+  }
+  .appbar-inner {
+    max-width: 900px;
+    margin: 0 auto;
+    padding: 0.75rem 1rem;
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+  }
+  .brand {
+    display: flex;
+    align-items: center;
+    gap: 0.45rem;
+    font-weight: 700;
+    font-size: 1.05rem;
+    text-decoration: none;
+    color: var(--fg);
+  }
+  .brand .flame { font-size: 1.2rem; }
+  nav.mainnav {
+    display: flex;
+    gap: 0.25rem;
+    margin-left: 0.5rem;
+  }
+  nav.mainnav a {
+    padding: 0.35rem 0.6rem;
+    border-radius: 6px;
+    text-decoration: none;
+    color: var(--muted);
+    font-size: 0.95rem;
+  }
+  nav.mainnav a:hover { background: var(--tile-bg); color: var(--fg); }
+  nav.mainnav a.active { color: var(--fg); font-weight: 600; }
+  .appbar-spacer { flex: 1; }
+  .auth-area { display: flex; align-items: center; gap: 0.5rem; }
+  .avatar { width: 28px; height: 28px; border-radius: 50%; border: 1px solid var(--border); }
+  .who { font-size: 0.9rem; color: var(--muted); max-width: 10rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+
+  /* Layout */
+  .wrap { max-width: 900px; margin: 0 auto; padding: 1.5rem 1rem 4rem; }
+  .view-header { margin-bottom: 1.25rem; }
+  .view-header h1 { margin: 0 0 0.25rem; font-size: 1.7rem; }
+  .tagline { margin: 0; color: var(--muted); }
+
+  /* Controls */
+  .row { display: flex; gap: 0.5rem; flex-wrap: wrap; align-items: center; }
+  input[type="text"], input[type="email"], input[type="number"], select {
+    padding: 0.55rem 0.75rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--tile-bg);
+    color: var(--fg);
+    font-size: 1rem;
+  }
+  .search-row { display: flex; gap: 0.5rem; max-width: 440px; margin: 1rem 0 1.5rem; }
+  .search-row input { flex: 1; }
+
+  button {
+    padding: 0.55rem 1rem;
+    border: 1px solid var(--border);
+    border-radius: 6px;
+    background: var(--accent);
+    color: #fff;
+    font-size: 0.95rem;
+    cursor: pointer;
+  }
+  button:hover { background: var(--accent-strong); }
+  button:disabled { opacity: 0.6; cursor: default; }
+  button.secondary {
+    background: var(--tile-bg);
+    color: var(--fg);
+  }
+  button.secondary:hover { background: var(--border); }
+  button.small { padding: 0.3rem 0.6rem; font-size: 0.85rem; }
+  button.linkish {
+    background: none; border: none; color: var(--accent-strong);
+    padding: 0; font-size: 0.85rem; cursor: pointer;
+  }
+
+  .status { min-height: 1.4rem; margin-bottom: 0.75rem; color: var(--muted); }
+  .status.error { color: var(--danger); }
+  .note { color: var(--muted); font-size: 0.85rem; }
+  .source-note {
+    display: inline-block; font-size: 0.8rem; color: var(--muted);
+    background: var(--tile-bg); border: 1px solid var(--border);
+    border-radius: 999px; padding: 0.15rem 0.6rem; margin-bottom: 1rem;
+  }
+
+  /* Stat tiles */
+  .tiles {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1rem;
+    margin-bottom: 1.75rem;
+  }
+  .tile {
+    background: var(--tile-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.1rem;
+    text-align: center;
+  }
+  .tile .value { font-size: 2.1rem; font-weight: 700; line-height: 1; }
+  .tile .label { margin-top: 0.4rem; color: var(--muted); font-size: 0.9rem; }
+  .tile .sub { margin-top: 0.3rem; color: var(--muted); font-size: 0.8rem; min-height: 1rem; }
+  .tile.at-risk { border-color: var(--danger); }
+  .tile .risk-pill {
+    display: inline-block; margin-top: 0.4rem;
+    font-size: 0.72rem; color: #fff; background: var(--danger);
+    border-radius: 999px; padding: 0.1rem 0.5rem;
+  }
+
+  /* Section card */
+  .card {
+    background: var(--tile-bg);
+    border: 1px solid var(--border);
+    border-radius: 8px;
+    padding: 1.1rem 1.2rem;
+    margin-bottom: 1.5rem;
+  }
+  .card h2 { margin: 0 0 0.9rem; font-size: 1.05rem; }
+
+  /* Heatmap */
+  .heatmap-scroll { overflow-x: auto; padding-bottom: 0.5rem; }
+  .heatmap-inner { display: inline-block; }
+  .year-tabs { display: flex; gap: 0.35rem; flex-wrap: wrap; margin-bottom: 0.9rem; }
+  .year-tabs button { padding: 0.3rem 0.7rem; font-size: 0.85rem; }
+  .year-tabs button:not(.active) { background: var(--tile-bg); color: var(--fg); }
+  .months {
+    display: grid; grid-auto-flow: column; grid-auto-columns: 13px;
+    font-size: 0.72rem; color: var(--muted); margin: 0 0 0.25rem 22px;
+  }
+  .grid {
+    display: grid; grid-template-rows: repeat(7, 11px);
+    grid-auto-flow: column; grid-auto-columns: 11px; gap: 2px; margin-left: 22px;
+  }
+  .cell { width: 11px; height: 11px; border-radius: 2px; background: var(--level-0); }
+  .cell.level-0 { background: var(--level-0); }
+  .cell.level-1 { background: var(--level-1); }
+  .cell.level-2 { background: var(--level-2); }
+  .cell.level-3 { background: var(--level-3); }
+  .cell.level-4 { background: var(--level-4); }
+  .legend { display: flex; align-items: center; gap: 4px; justify-content: flex-end; font-size: 0.72rem; color: var(--muted); margin-top: 0.5rem; }
+  .legend .cell { display: inline-block; }
+
+  /* Charts */
+  .charts { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.5rem; }
+  .chart svg { width: 100%; height: auto; display: block; }
+  .chart .axis { fill: var(--muted); font-size: 9px; }
+  .chart .bar { fill: var(--bar); }
+  .chart .bar:hover { fill: var(--accent-strong); }
+
+  /* Tables */
+  table { width: 100%; border-collapse: collapse; font-size: 0.92rem; }
+  th, td { text-align: left; padding: 0.5rem 0.6rem; border-bottom: 1px solid var(--border); }
+  th { color: var(--muted); font-weight: 600; font-size: 0.82rem; text-transform: uppercase; letter-spacing: 0.02em; }
+  td.num, th.num { text-align: right; font-variant-numeric: tabular-nums; }
+  .table-scroll { overflow-x: auto; }
+  .user-cell { display: flex; align-items: center; gap: 0.5rem; }
+  .user-cell img { width: 24px; height: 24px; border-radius: 50%; }
+
+  /* Badge promo */
+  .badge-promo { display: flex; align-items: center; gap: 1rem; flex-wrap: wrap; }
+  .snippet {
+    flex: 1; min-width: 220px; display: flex; gap: 0.5rem; align-items: center;
+  }
+  .snippet code {
+    flex: 1; overflow-x: auto; white-space: nowrap;
+    background: var(--bg); border: 1px solid var(--border);
+    border-radius: 6px; padding: 0.5rem 0.6rem; font-size: 0.8rem;
+  }
+
+  /* Forms (settings) */
+  .field { margin-bottom: 1.1rem; }
+  .field label { display: block; font-weight: 600; margin-bottom: 0.35rem; font-size: 0.95rem; }
+  .field .hint { color: var(--muted); font-size: 0.82rem; margin-top: 0.25rem; }
+  .switch { display: flex; align-items: center; gap: 0.6rem; }
+  .switch input { width: 1.1rem; height: 1.1rem; }
+
+  footer {
+    text-align: center; color: var(--muted); font-size: 0.85rem;
+    padding: 2rem 1rem 3rem; border-top: 1px solid var(--border);
+  }
+  footer a { color: inherit; }
+
+  [hidden] { display: none !important; }
+</style>
+</head>
+<body>
+  <header class="appbar">
+    <div class="appbar-inner">
+      <a class="brand" href="#/"><span class="flame">🔥</span> GH Streaks</a>
+      <nav class="mainnav" id="mainnav"></nav>
+      <div class="appbar-spacer"></div>
+      <div class="auth-area" id="authArea"></div>
+    </div>
+  </header>
+
+  <main class="wrap" id="view"></main>
+
+  <footer>
+    GH Streaks &middot; public data from the
+    <a href="https://github.com/jogruber/github-contributions-api" target="_blank" rel="noopener">jogruber github-contributions-api</a>,
+    private-inclusive data from the GitHub API when signed in.
+  </footer>
+
+  <script type="module" src="/js/app.js"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "GH Streaks",
+  "short_name": "GH Streaks",
+  "description": "Track your GitHub contribution streaks, heatmaps, and charts.",
+  "start_url": "/",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#0d1117",
+  "theme_color": "#216e39",
+  "icons": [
+    {
+      "src": "/icon.svg",
+      "sizes": "any",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    }
+  ]
+}
