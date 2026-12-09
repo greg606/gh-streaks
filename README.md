@@ -49,6 +49,9 @@ Run the tests (Node's built-in test runner, no extra frameworks):
 npm test
 ```
 
+The same `npm ci && npm test` run happens in GitHub Actions on every pull
+request and on pushes to `main` (see `.github/workflows/ci.yml`).
+
 The app boots and serves all public features even without OAuth or SMTP
 configured. Sign-in and private-inclusive data are simply disabled until you add
 GitHub OAuth credentials.
