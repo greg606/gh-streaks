@@ -4,9 +4,14 @@
 export function createRateLimiter({ capacity = 30, windowMs = 60_000 } = {}) {
   const buckets = new Map();
   const ratePerMs = capacity / windowMs;
+  let lastSweep = Date.now();
 
   function take(key) {
     const now = Date.now();
+    if (now - lastSweep >= windowMs) {
+      lastSweep = now;
+      sweep();
+    }
     let bucket = buckets.get(key);
     if (!bucket) {
       bucket = { tokens: capacity, last: now };
@@ -21,13 +26,14 @@ export function createRateLimiter({ capacity = 30, windowMs = 60_000 } = {}) {
     return false;
   }
 
-  // Drop idle buckets so the map does not grow unbounded.
-  function sweep(maxIdleMs = 10 * windowMs) {
+  // Drop idle buckets so the map does not grow unbounded. A bucket idle for a
+  // full window has refilled, so forgetting it does not change any decision.
+  function sweep() {
     const now = Date.now();
     for (const [key, bucket] of buckets) {
-      if (now - bucket.last > maxIdleMs) buckets.delete(key);
+      if (now - bucket.last >= windowMs) buckets.delete(key);
     }
   }
 
-  return { take, sweep, buckets };
+  return { take, buckets };
 }
