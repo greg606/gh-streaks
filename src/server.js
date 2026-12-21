@@ -29,6 +29,22 @@ const STREAKS_SRC = path.join(__dirname, 'streaks.js');
 // Read the single source-of-truth streaks module once, to serve to the browser.
 const streaksClientCode = fs.readFileSync(STREAKS_SRC, 'utf8');
 
+// The page has an inline <style> block; avatars come from GitHub (github.com
+// redirects to avatars.githubusercontent.com). Everything else is same-origin.
+const SECURITY_HEADERS = {
+  'Content-Security-Policy': [
+    "default-src 'self'",
+    "style-src 'self' 'unsafe-inline'",
+    "img-src 'self' https://github.com https://avatars.githubusercontent.com",
+    "object-src 'none'",
+    "base-uri 'none'",
+    "form-action 'self'",
+    "frame-ancestors 'none'",
+  ].join('; '),
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+
 /**
  * Build the Fastify app. Does not call listen(). Safe for fastify.inject tests.
  * @param {object} [opts] Fastify options
@@ -54,6 +70,10 @@ export async function buildApp(opts = {}) {
     }
     done();
   };
+
+  app.addHook('onRequest', async (request, reply) => {
+    reply.headers(SECURITY_HEADERS);
+  });
 
   await app.register(cookie, { secret: config.sessionSecret });
 

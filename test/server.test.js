@@ -110,6 +110,16 @@ test('GET / serves the SPA shell', async () => {
   assert.match(res.payload, /GH Streaks/);
 });
 
+test('every kind of response carries the security headers', async () => {
+  for (const url of ['/', '/js/app.js', '/api/config', '/auth/login', '/badge/testuser.svg', '/no-such-page']) {
+    const { headers } = await app.inject({ method: 'GET', url });
+    assert.match(headers['content-security-policy'], /default-src 'self'/, url);
+    assert.match(headers['content-security-policy'], /frame-ancestors 'none'/, url);
+    assert.equal(headers['x-content-type-options'], 'nosniff', url);
+    assert.equal(headers['referrer-policy'], 'strict-origin-when-cross-origin', url);
+  }
+});
+
 function putReminders(payload) {
   return app.inject({
     method: 'PUT',
