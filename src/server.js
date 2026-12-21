@@ -190,20 +190,23 @@ export async function buildApp(opts = {}) {
     const match = file.match(/^([A-Za-z0-9-]{1,39})\.svg$/);
     if (!match) return reply.code(400).send({ error: 'Invalid badge request.' });
     const login = match[1];
+    reply.header('Content-Type', 'image/svg+xml; charset=utf-8');
     let length = 0;
     try {
       const result = await fetchPublicContributions(login);
       const stats = computeStats(result.contributions, todayLocalStr());
       length = stats.currentStreak.length;
-    } catch {
-      // Unknown users render a zero-day badge rather than an error image.
-      length = 0;
+    } catch (err) {
+      // Unknown users render a zero-day badge rather than an error image. Any
+      // other failure says nothing about the streak, so do not claim zero days.
+      if (err.statusCode !== 404) {
+        return reply
+          .header('Cache-Control', 'public, max-age=60')
+          .send(makeBadge('streak', 'unavailable', '#9f9f9f'));
+      }
     }
     const svg = makeBadge('streak', `${length} ${length === 1 ? 'day' : 'days'}`);
-    return reply
-      .header('Content-Type', 'image/svg+xml; charset=utf-8')
-      .header('Cache-Control', 'public, max-age=3600')
-      .send(svg);
+    return reply.header('Cache-Control', 'public, max-age=3600').send(svg);
   });
 
   // --- Health -------------------------------------------------------------
