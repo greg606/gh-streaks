@@ -50,6 +50,40 @@ const OAUTH_UNCONFIGURED_PAGE = `<!doctype html>
   <p><a href="/">Back to GH Streaks</a></p>
 </body></html>`;
 
+/** Exchange an authorization code for an access token; null when GitHub refuses. */
+async function exchangeCode(code, log) {
+  const res = await fetch('https://github.com/login/oauth/access_token', {
+    method: 'POST',
+    headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
+    body: JSON.stringify({
+      client_id: config.github.clientId,
+      client_secret: config.github.clientSecret,
+      code,
+      redirect_uri: `${config.baseUrl}/auth/callback`,
+    }),
+    signal: AbortSignal.timeout(10_000),
+  });
+  const tokenJson = await res.json();
+  if (!tokenJson.access_token) {
+    log.warn({ tokenJson }, 'OAuth token exchange failed');
+    return null;
+  }
+  return tokenJson.access_token;
+}
+
+/** Fetch the signed-in user's GitHub profile; null on an error status. */
+async function fetchProfile(accessToken) {
+  const res = await fetch('https://api.github.com/user', {
+    headers: {
+      Authorization: `bearer ${accessToken}`,
+      'User-Agent': 'gh-streaks',
+      Accept: 'application/vnd.github+json',
+    },
+    signal: AbortSignal.timeout(10_000),
+  });
+  return res.ok ? res.json() : null;
+}
+
 /**
  * Register the auth routes on a Fastify instance.
  * @param {import('fastify').FastifyInstance} app
@@ -93,42 +127,26 @@ export function registerAuthRoutes(app) {
       );
     }
 
-    // Exchange the code for an access token.
-    const tokenRes = await fetch('https://github.com/login/oauth/access_token', {
-      method: 'POST',
-      headers: { Accept: 'application/json', 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        client_id: config.github.clientId,
-        client_secret: config.github.clientSecret,
-        code,
-        redirect_uri: `${config.baseUrl}/auth/callback`,
-      }),
-      signal: AbortSignal.timeout(10_000),
-    });
-    const tokenJson = await tokenRes.json();
-    const accessToken = tokenJson.access_token;
+    let accessToken;
+    let gh;
+    try {
+      accessToken = await exchangeCode(code, request.log);
+      gh = accessToken ? await fetchProfile(accessToken) : null;
+    } catch (err) {
+      // GitHub timed out, was unreachable, or did not answer with JSON. Log the
+      // error type only: a parse error can quote the response body.
+      request.log.warn(`GitHub sign-in request failed: ${err.name}`);
+    }
     if (!accessToken) {
-      request.log.warn({ tokenJson }, 'OAuth token exchange failed');
       return reply.code(502).type('text/html').send(
         '<p>GitHub sign-in failed. <a href="/">Try again.</a></p>'
       );
     }
-
-    // Identify the user.
-    const userRes = await fetch('https://api.github.com/user', {
-      headers: {
-        Authorization: `bearer ${accessToken}`,
-        'User-Agent': 'gh-streaks',
-        Accept: 'application/vnd.github+json',
-      },
-      signal: AbortSignal.timeout(10_000),
-    });
-    if (!userRes.ok) {
+    if (!gh) {
       return reply.code(502).type('text/html').send(
         '<p>Could not read your GitHub profile. <a href="/">Try again.</a></p>'
       );
     }
-    const gh = await userRes.json();
 
     upsertUser({
       id: gh.id,
