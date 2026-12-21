@@ -26,7 +26,9 @@ function fresh(snapshot) {
 }
 
 /**
- * Public contribution data for any login, cached ~1h.
+ * Public contribution data for any login, cached ~1h. When the upstream fails,
+ * an older snapshot is served instead, except with `force`: that caller asked
+ * for current data, so it gets the error.
  * @param {string} login
  * @param {{force?: boolean}} [opts]
  * @returns {Promise<{contributions: Array, fetchedAt: number, source: 'public'}>}
@@ -38,43 +40,47 @@ export async function fetchPublicContributions(login, opts = {}) {
     return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'public' };
   }
 
+  let contributions;
+  try {
+    contributions = await requestPublicContributions(login);
+  } catch (err) {
+    if (err.statusCode !== 404 && cached && !opts.force) {
+      return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'public' };
+    }
+    throw err;
+  }
+  const fetchedAt = Date.now();
+  saveSnapshot(key, 'public', contributions, fetchedAt);
+  return { contributions, fetchedAt, source: 'public' };
+}
+
+function upstreamError(message, statusCode) {
+  const err = new Error(message);
+  err.statusCode = statusCode;
+  return err;
+}
+
+async function requestPublicContributions(login) {
   const url = `https://github-contributions-api.jogruber.de/v4/${encodeURIComponent(login)}?y=all`;
   let res;
+  let data;
   try {
     res = await fetch(url, {
       headers: { 'User-Agent': USER_AGENT },
       signal: AbortSignal.timeout(FETCH_TIMEOUT_MS),
     });
-  } catch (cause) {
-    // Timeout or network failure: prefer stale data over an error.
-    if (cached) {
-      return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'public' };
-    }
-    const err = new Error('Contributions service is unavailable. Please try again shortly.');
-    err.statusCode = 504;
-    throw err;
+    if (res.ok) data = await res.json();
+  } catch {
+    // Timeout, network failure, or a body that is not JSON.
+    throw upstreamError('Contributions service is unavailable. Please try again shortly.', 504);
   }
-  if (res.status === 404) {
-    const err = new Error(`User "${login}" not found.`);
-    err.statusCode = 404;
-    throw err;
+  if (res.status === 404) throw upstreamError(`User "${login}" not found.`, 404);
+  if (!res.ok) throw upstreamError(`Failed to fetch contributions (status ${res.status}).`, 502);
+  if (!Array.isArray(data?.contributions)) {
+    // Never cache this: an empty snapshot would read as "no streak" for an hour.
+    throw upstreamError('Contributions service returned an unexpected response.', 502);
   }
-  if (!res.ok) {
-    // Fall back to a stale snapshot rather than failing outright.
-    if (cached) {
-      return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'public' };
-    }
-    const err = new Error(`Failed to fetch contributions (status ${res.status}).`);
-    err.statusCode = 502;
-    throw err;
-  }
-  const data = await res.json();
-  const contributions = Array.isArray(data.contributions)
-    ? data.contributions.map((c) => ({ date: c.date, count: c.count || 0, level: c.level || 0 }))
-    : [];
-  const fetchedAt = Date.now();
-  saveSnapshot(key, 'public', contributions, fetchedAt);
-  return { contributions, fetchedAt, source: 'public' };
+  return data.contributions.map((c) => ({ date: c.date, count: c.count || 0, level: c.level || 0 }));
 }
 
 async function graphql(token, query, variables) {
