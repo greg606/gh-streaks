@@ -17,7 +17,7 @@ import {
 } from './db.js';
 import { registerAuthRoutes, getSessionUser, userToken } from './auth.js';
 import { fetchPublicContributions, fetchPrivateContributions } from './github.js';
-import { computeStats, todayLocalStr } from './streaks.js';
+import { computeOngoingStats } from './streaks.js';
 import { makeBadge } from './badge.js';
 import { createRateLimiter } from './ratelimit.js';
 import { canonicalizeEmail, isValidTimezone } from './validate.js';
@@ -193,7 +193,7 @@ export async function buildApp(opts = {}) {
     let length = 0;
     try {
       const result = await fetchPublicContributions(login);
-      const stats = computeStats(result.contributions, todayLocalStr());
+      const stats = computeOngoingStats(result.contributions);
       length = stats.currentStreak.length;
     } catch {
       // Unknown users render a zero-day badge rather than an error image.
