@@ -46,6 +46,7 @@ export async function renderSettings(view, ctx) {
   let settings;
   try {
     settings = await getReminders();
+    if (!status.isConnected) return; // another view was opened meanwhile
   } catch (err) {
     status.textContent = err.message || 'Could not load settings.';
     status.className = 'status error';
