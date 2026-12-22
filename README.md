@@ -109,7 +109,8 @@ Markdown for a README (also copyable from a user's dashboard):
 - `GET /api/contributions/:login` - cached public contribution data
 - `GET /api/me/contributions` - private-inclusive data (requires sign-in)
 - `GET /api/me/reminders` and `PUT /api/me/reminders` - reminder settings
-- `GET /badge/:login.svg` - streak badge (cached 1h)
+- `GET /badge/:login.svg` - streak badge (cached 1h; reads "unavailable" for a
+  minute when the contributions service is down)
 - `GET /healthz` - `{ ok: true }`
 
 ## Docker deploy
