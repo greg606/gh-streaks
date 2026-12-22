@@ -1,6 +1,7 @@
-// Service worker: cache-first for static assets, network-only for API and auth.
+// Service worker: network-first for the app shell (the cache is only an offline
+// fallback), network-only for everything dynamic.
 
-const CACHE = 'gh-streaks-v1';
+const CACHE = 'gh-streaks-v2';
 const ASSETS = [
   '/',
   '/index.html',
@@ -40,28 +41,21 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Network-only for dynamic endpoints.
-  if (
-    url.pathname.startsWith('/api') ||
-    url.pathname.startsWith('/auth') ||
-    url.pathname.startsWith('/badge')
-  ) {
-    return;
-  }
+  // Everything outside the app shell (API, auth, badges, health) goes straight
+  // to the network.
+  if (!ASSETS.includes(url.pathname)) return;
 
-  // Cache-first for static assets, falling back to the app shell for navigations.
+  // Network-first, so a deploy reaches returning visitors on their next load.
+  // Keyed by path: "/?user=a" and "/?user=b" are the same document.
   event.respondWith(
-    caches.match(request).then((cached) => {
-      if (cached) return cached;
-      return fetch(request)
-        .then((response) => {
-          if (response.ok && response.type === 'basic') {
-            const copy = response.clone();
-            caches.open(CACHE).then((cache) => cache.put(request, copy));
-          }
-          return response;
-        })
-        .catch(() => (request.mode === 'navigate' ? caches.match('/') : Response.error()));
-    })
+    fetch(request)
+      .then((response) => {
+        if (response.ok && response.type === 'basic') {
+          const copy = response.clone();
+          event.waitUntil(caches.open(CACHE).then((cache) => cache.put(url.pathname, copy)));
+        }
+        return response;
+      })
+      .catch(async () => (await caches.match(url.pathname)) || Response.error())
   );
 });
