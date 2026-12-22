@@ -21,6 +21,13 @@ const COMMON_ZONES = [
   'UTC',
 ];
 
+function savedMessage({ enabled, email, emailConfirmed, confirmationSent, smtpConfigured }) {
+  if (!enabled || emailConfirmed || !smtpConfigured) return 'Saved.';
+  return confirmationSent
+    ? `Saved. Reminders start once you open the link we sent to ${email}.`
+    : `Saved, but ${email} is not confirmed and we could not send the confirmation e-mail. Please save again later.`;
+}
+
 export async function renderSettings(view, ctx) {
   clear(view);
   view.appendChild(
@@ -73,6 +80,10 @@ export async function renderSettings(view, ctx) {
     ? el('p', { class: 'note', text: 'Reminders need SMTP configured on the server. Your preferences are saved, but no emails will be sent until then.' })
     : null;
 
+  if (settings.enabled && !settings.emailConfirmed && settings.smtpConfigured) {
+    status.textContent = `${settings.email} is not confirmed yet, so no reminders are sent. Open the link in the confirmation e-mail, or save again to get a new one.`;
+  }
+
   const saveBtn = el('button', { text: 'Save settings' });
   saveBtn.addEventListener('click', async () => {
     saveBtn.disabled = true;
@@ -86,7 +97,7 @@ export async function renderSettings(view, ctx) {
         timezone: timezone.value.trim() || 'Europe/Warsaw',
       });
       settings = saved;
-      status.textContent = 'Saved.';
+      status.textContent = savedMessage(saved);
     } catch (err) {
       status.textContent = err.message || 'Could not save.';
       status.className = 'status error';

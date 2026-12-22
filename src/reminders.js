@@ -12,6 +12,7 @@ import { fetchPublicContributions, fetchPrivateContributions } from './github.js
 import { userToken } from './auth.js';
 import { sendStreakReminder } from './mailer.js';
 import { computeStats } from './streaks.js';
+import { isConfirmedAddress } from './email-confirmation.js';
 
 /** Current local hour (0-23) in an IANA timezone. */
 function localHour(timezone, now = new Date()) {
@@ -53,6 +54,9 @@ export async function runReminderPass(now = new Date(), log = console) {
     const today = localDate(tz, now);
     if (!today) continue;
 
+    const to = user.reminder_email || user.email;
+    if (!isConfirmedAddress(user, to, user.confirmed_email)) continue;
+
     // Claim first: exactly one pass wins the (user, day) row. Others skip.
     if (!claimReminder(user.id, today)) continue;
 
@@ -73,9 +77,6 @@ export async function runReminderPass(now = new Date(), log = console) {
     const todayEntry = result.contributions.find((c) => c.date === today);
     const todayCount = todayEntry ? todayEntry.count : 0;
     if (todayCount > 0) continue; // already contributed today; claim consumed, nothing to send
-
-    const to = user.reminder_email || user.email;
-    if (!to) continue; // no recipient; keep the claim so we do not busy-retry
 
     const stats = computeStats(result.contributions, today);
     try {

@@ -60,6 +60,18 @@ function migrate(d) {
       PRIMARY KEY (user_id, date)
     );
   `);
+
+  const reminderColumns = d.pragma('table_info(reminder_settings)').map((c) => c.name);
+  if (!reminderColumns.includes('confirmed_email')) {
+    // Reminders that were on before confirmation existed keep working.
+    // One transaction: a partial upgrade would look finished on the next start.
+    d.transaction(() => d.exec(`
+      ALTER TABLE reminder_settings ADD COLUMN confirmed_email TEXT;
+      ALTER TABLE reminder_settings ADD COLUMN confirm_hash TEXT;
+      ALTER TABLE reminder_settings ADD COLUMN confirm_expires_at INTEGER;
+      UPDATE reminder_settings SET confirmed_email = email WHERE enabled = 1;
+    `))();
+  }
 }
 
 // --- Users -----------------------------------------------------------------
@@ -190,10 +202,24 @@ export function saveReminderSettings(userId, { enabled, email, hourLocal, timezo
   return getReminderSettings(userId);
 }
 
+/** Remember the hash of the latest confirmation link. */
+export function saveConfirmationHash(userId, hash, expiresAt) {
+  getDb()
+    .prepare('UPDATE reminder_settings SET confirm_hash = ?, confirm_expires_at = ? WHERE user_id = ?')
+    .run(hash, expiresAt, userId);
+}
+
+/** Mark the currently saved address as confirmed. */
+export function confirmReminderEmail(userId) {
+  getDb()
+    .prepare('UPDATE reminder_settings SET confirmed_email = email WHERE user_id = ?')
+    .run(userId);
+}
+
 export function listEnabledReminderUsers() {
   return getDb()
     .prepare(
-      `SELECT u.*, r.enabled, r.email AS reminder_email, r.hour_local, r.timezone
+      `SELECT u.*, r.enabled, r.email AS reminder_email, r.confirmed_email, r.hour_local, r.timezone
        FROM reminder_settings r JOIN users u ON u.id = r.user_id
        WHERE r.enabled = 1`
     )
