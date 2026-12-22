@@ -40,7 +40,7 @@ export async function renderSettings(view, ctx) {
     return;
   }
 
-  const status = el('div', { class: 'status' });
+  const status = el('div', { class: 'status', role: 'status' });
   view.appendChild(status);
 
   let settings;
@@ -52,13 +52,13 @@ export async function renderSettings(view, ctx) {
     return;
   }
 
-  const enabled = el('input', { type: 'checkbox' });
+  const enabled = el('input', { type: 'checkbox', id: 'reminderEnabled' });
   enabled.checked = Boolean(settings.enabled);
 
-  const email = el('input', { type: 'email', placeholder: 'you@example.com' });
+  const email = el('input', { type: 'email', id: 'reminderEmail', placeholder: 'you@example.com' });
   email.value = settings.email || '';
 
-  const hour = el('select');
+  const hour = el('select', { id: 'reminderHour' });
   for (let h = 0; h < 24; h++) {
     const label = `${String(h).padStart(2, '0')}:00`;
     hour.appendChild(el('option', { value: String(h), text: label }));
@@ -66,7 +66,7 @@ export async function renderSettings(view, ctx) {
   hour.value = String(settings.hourLocal ?? 20);
 
   const tzList = el('datalist', { id: 'tzList' }, COMMON_ZONES.map((z) => el('option', { value: z })));
-  const timezone = el('input', { type: 'text', list: 'tzList', placeholder: 'Europe/Warsaw' });
+  const timezone = el('input', { type: 'text', id: 'reminderTimezone', list: 'tzList', placeholder: 'Europe/Warsaw' });
   timezone.value = settings.timezone || 'Europe/Warsaw';
 
   const smtpNote = !settings.smtpConfigured
@@ -100,21 +100,21 @@ export async function renderSettings(view, ctx) {
       el('h2', { text: 'Streak reminders' }),
       smtpNote,
       el('div', { class: 'field' }, [
-        el('div', { class: 'switch' }, [enabled, el('label', { text: 'Email me when my streak is at risk' })]),
+        el('div', { class: 'switch' }, [enabled, el('label', { for: 'reminderEnabled', text: 'Email me when my streak is at risk' })]),
         el('div', { class: 'hint', text: 'Checked once an hour; sent only if you have no contributions yet that day.' }),
       ]),
       el('div', { class: 'field' }, [
-        el('label', { text: 'Email address' }),
+        el('label', { for: 'reminderEmail', text: 'Email address' }),
         email,
         el('div', { class: 'hint', text: 'Prefilled from your GitHub profile when available.' }),
       ]),
       el('div', { class: 'field' }, [
-        el('label', { text: 'Reminder hour (local)' }),
+        el('label', { for: 'reminderHour', text: 'Reminder hour (local)' }),
         hour,
         el('div', { class: 'hint', text: 'The reminder is sent around this hour in your timezone.' }),
       ]),
       el('div', { class: 'field' }, [
-        el('label', { text: 'Timezone' }),
+        el('label', { for: 'reminderTimezone', text: 'Timezone' }),
         timezone,
         tzList,
         el('div', { class: 'hint', text: 'IANA name, e.g. Europe/Warsaw or America/New_York.' }),

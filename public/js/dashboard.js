@@ -95,7 +95,7 @@ export async function renderDashboard(view, ctx) {
     ])
   );
 
-  const status = el('div', { class: 'status' });
+  const status = el('div', { class: 'status', role: 'status' });
   const results = el('div');
 
   async function loadPublic(username) {
@@ -142,6 +142,7 @@ export async function renderDashboard(view, ctx) {
   const input = el('input', {
     type: 'text',
     placeholder: 'GitHub username',
+    'aria-label': 'GitHub username',
     autocomplete: 'off',
     spellcheck: 'false',
   });

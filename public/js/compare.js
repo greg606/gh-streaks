@@ -34,7 +34,7 @@ export function renderCompare(view, _ctx) {
     ])
   );
 
-  const input = el('input', { type: 'text', placeholder: 'GitHub username', autocomplete: 'off', spellcheck: 'false' });
+  const input = el('input', { type: 'text', placeholder: 'GitHub username', 'aria-label': 'GitHub username', autocomplete: 'off', spellcheck: 'false' });
   const addBtn = el('button', { text: 'Add' });
   const addRow = el('div', { class: 'search-row' }, [input, addBtn]);
   const tableWrap = el('div');
@@ -74,6 +74,7 @@ export function renderCompare(view, _ctx) {
       const removeBtn = el('button', {
         class: 'small secondary',
         text: 'Remove',
+        'aria-label': `Remove ${login}`,
         onclick: () => {
           list = list.filter((l) => l !== login);
           saveList(list);
