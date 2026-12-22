@@ -115,6 +115,8 @@ const CALENDAR_QUERY = `
 /**
  * Private-inclusive contribution data for the authenticated viewer, fetched
  * year by year from account creation to now, cached ~1h under the login.
+ * When GitHub fails, an older snapshot is served instead, except with `force`
+ * or when the token itself was rejected (401).
  * @param {{login: string}} user
  * @param {string} token - decrypted GitHub access token
  * @param {{force?: boolean}} [opts]
@@ -127,6 +129,21 @@ export async function fetchPrivateContributions(user, token, opts = {}) {
     return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'private' };
   }
 
+  let contributions;
+  try {
+    contributions = await requestPrivateContributions(token);
+  } catch (err) {
+    if (err.statusCode !== 401 && cached && !opts.force) {
+      return { contributions: cached.contributions, fetchedAt: cached.fetchedAt, source: 'private' };
+    }
+    throw err;
+  }
+  const fetchedAt = Date.now();
+  saveSnapshot(key, 'private', contributions, fetchedAt);
+  return { contributions, fetchedAt, source: 'private' };
+}
+
+async function requestPrivateContributions(token) {
   const meta = await graphql(token, 'query { viewer { createdAt } }', {});
   const startYear = new Date(meta.viewer.createdAt).getUTCFullYear();
   const endYear = new Date().getUTCFullYear();
@@ -148,8 +165,5 @@ export async function fetchPrivateContributions(user, token, opts = {}) {
     }
   }
 
-  const contributions = [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
-  const fetchedAt = Date.now();
-  saveSnapshot(key, 'private', contributions, fetchedAt);
-  return { contributions, fetchedAt, source: 'private' };
+  return [...byDate.values()].sort((a, b) => (a.date < b.date ? -1 : 1));
 }

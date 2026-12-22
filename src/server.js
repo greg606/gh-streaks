@@ -114,13 +114,17 @@ export async function buildApp(opts = {}) {
       request.log?.warn?.(`Private fetch failed for ${user.login}: ${err.message}`);
     }
     // Fall back to public data if the token is missing or rejected.
-    const result = await fetchPublicContributions(user.login);
-    return {
-      contributions: result.contributions,
-      fetchedAt: result.fetchedAt,
-      source: 'public',
-      login: user.login,
-    };
+    try {
+      const result = await fetchPublicContributions(user.login);
+      return {
+        contributions: result.contributions,
+        fetchedAt: result.fetchedAt,
+        source: 'public',
+        login: user.login,
+      };
+    } catch (err) {
+      return reply.code(err.statusCode || 502).send({ error: err.message });
+    }
   });
 
   // --- Reminder settings --------------------------------------------------
