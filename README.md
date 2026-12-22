@@ -25,7 +25,7 @@ reminder emails. The frontend is framework-free vanilla JS with no build step.
 
 ## Tech stack
 
-- Node 22, ESM, [Fastify](https://fastify.dev/)
+- Node 22.9 or newer, ESM, [Fastify](https://fastify.dev/)
 - [better-sqlite3](https://github.com/WiseLibs/better-sqlite3) for storage
 - [node-cron](https://github.com/node-cron/node-cron) for the reminder schedule
 - [nodemailer](https://nodemailer.com/) for email
@@ -55,7 +55,8 @@ GitHub OAuth credentials.
 
 ## Configuration
 
-All configuration is via environment variables (see `.env.example`):
+All configuration is via environment variables (see `.env.example`). `npm start`
+and `npm run dev` also read them from `.env`; variables that are already set win:
 
 | Variable | Default | Purpose |
 | --- | --- | --- |
