@@ -98,7 +98,10 @@ export async function renderDashboard(view, ctx) {
   const status = el('div', { class: 'status' });
   const results = el('div');
 
+  let latestSearch = 0;
+
   async function loadPublic(username) {
+    const search = ++latestSearch;
     username = (username || '').trim();
     if (!username) {
       status.textContent = 'Please enter a GitHub username.';
@@ -111,9 +114,11 @@ export async function renderDashboard(view, ctx) {
     clear(results);
     try {
       const data = await getPublicContributions(username);
+      if (search !== latestSearch) return; // a newer search replaced this one
       status.textContent = '';
       renderResults(results, { contributions: data.contributions, login: username, source: 'public' });
     } catch (err) {
+      if (search !== latestSearch) return;
       status.textContent = err.message || 'Something went wrong.';
       status.className = 'status error';
     }
