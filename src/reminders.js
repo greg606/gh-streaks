@@ -37,6 +37,15 @@ function localDate(timezone, now = new Date()) {
   }
 }
 
+/**
+ * True only for errors that are raised before the message is handed over. A
+ * timeout or a dropped connection is not on the list: it can happen after the
+ * server accepted the message.
+ */
+function failedBeforeSending(err) {
+  return err.syscall === 'connect' || err.code === 'EDNS' || err.code === 'EAUTH';
+}
+
 /** Run one reminder pass. Exported for manual triggering and testing. */
 export async function runReminderPass(now = new Date(), log = console) {
   if (!smtpConfigured()) return { checked: 0, sent: 0, skipped: 'smtp-not-configured' };
@@ -92,6 +101,8 @@ export async function runReminderPass(now = new Date(), log = console) {
       }
     } catch (err) {
       // Keep the claim to avoid duplicate emails if delivery actually happened.
+      // It cannot have when the server was never reached or refused the login.
+      if (failedBeforeSending(err)) releaseReminder(user.id, today);
       log.warn?.(`Reminder send failed for ${user.login}: ${err.message}`);
     }
   }
