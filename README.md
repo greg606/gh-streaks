@@ -86,7 +86,9 @@ Access tokens are encrypted at rest with AES-256-GCM using a key derived from
 Set the `SMTP_*` variables to enable reminder emails. A user opts in from
 Settings (reminder toggle, email, hour, timezone). Once an hour the server
 checks each opted-in user whose local hour matches their setting; if they have
-no contributions yet that day, it emails them once. Without SMTP configured,
+no contributions yet that day, it emails them once. An address other than the
+public one on the user's GitHub profile gets reminders only after the user opens
+the confirmation link sent to it. Without SMTP configured,
 preferences still save but no email is sent, and the UI says so.
 
 ## Badge

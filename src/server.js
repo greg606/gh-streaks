@@ -21,6 +21,11 @@ import { computeStats, todayLocalStr } from './streaks.js';
 import { makeBadge } from './badge.js';
 import { createRateLimiter } from './ratelimit.js';
 import { canonicalizeEmail, isValidTimezone } from './validate.js';
+import {
+  isConfirmedAddress,
+  registerEmailConfirmationRoute,
+  requestConfirmation,
+} from './email-confirmation.js';
 
 const __dirname = path.dirname(fileURLToPath(import.meta.url));
 const PUBLIC_DIR = path.join(__dirname, '..', 'public');
@@ -68,6 +73,7 @@ export async function buildApp(opts = {}) {
   await app.register(fastifyStatic, { root: PUBLIC_DIR, index: ['index.html'] });
 
   registerAuthRoutes(app);
+  registerEmailConfirmationRoute(app);
 
   // --- Config -------------------------------------------------------------
   app.get('/api/config', async (request) => {
@@ -128,9 +134,11 @@ export async function buildApp(opts = {}) {
     const user = getSessionUser(request);
     if (!user) return reply.code(401).send({ error: 'Not signed in.' });
     const s = getReminderSettings(user.id);
+    const email = s.email || user.email || '';
     return {
       enabled: Boolean(s.enabled),
-      email: s.email || user.email || '',
+      email,
+      emailConfirmed: isConfirmedAddress(user, email, s.confirmed_email),
       hourLocal: s.hour_local,
       timezone: s.timezone,
       smtpConfigured: smtpConfigured(),
@@ -175,9 +183,14 @@ export async function buildApp(opts = {}) {
       hourLocal,
       timezone,
     });
+    const emailConfirmed = isConfirmedAddress(user, saved.email, saved.confirmed_email);
+    const confirmationSent =
+      enabled && !emailConfirmed && (await requestConfirmation(user, saved.email, request.log));
     return {
       enabled: Boolean(saved.enabled),
       email: saved.email || '',
+      emailConfirmed,
+      confirmationSent,
       hourLocal: saved.hour_local,
       timezone: saved.timezone,
       smtpConfigured: smtpConfigured(),

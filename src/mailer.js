@@ -20,6 +20,27 @@ function getTransport() {
 }
 
 /**
+ * Ask the owner of an address to confirm that reminders may be sent there.
+ * @param {string} to
+ * @param {{login: string, url: string}} data
+ * @returns {Promise<boolean>} whether the email was sent
+ */
+export async function sendEmailConfirmation(to, { login, url }) {
+  const t = getTransport();
+  if (!t || !to) return false;
+
+  const text = `The GitHub user ${login} asked GH Streaks to send streak reminders to this address.
+
+If that was you, confirm it within 24 hours, in the browser where you are signed in:
+${url}
+
+If not, ignore this message. No reminders will be sent here.`;
+
+  await t.sendMail({ from: config.smtp.from, to, subject: 'Confirm your address for streak reminders', text });
+  return true;
+}
+
+/**
  * Send the "streak at risk" reminder.
  * @param {string} to
  * @param {{login: string, streakLength: number}} data
