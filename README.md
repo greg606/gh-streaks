@@ -126,7 +126,8 @@ docker compose up -d --build
 
 - The app is published only on `127.0.0.1:3000`; do not expose it directly.
 - Caddy publishes `80` and `443` and reverse-proxies to the app.
-- SQLite is persisted in the `./data` volume; Caddy state in named volumes.
+- SQLite is persisted in the `app_data` named volume (not in `./data`), Caddy state
+  in `caddy_data` and `caddy_config`. `docker compose down -v` deletes all three.
 
 ## Data sources
 
