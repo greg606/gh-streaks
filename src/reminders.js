@@ -13,6 +13,24 @@ import { userToken } from './auth.js';
 import { sendStreakReminder } from './mailer.js';
 import { computeStats } from './streaks.js';
 
+/**
+ * Current contributions, private ones included while GitHub accepts the token.
+ * Bypasses the cache so an hour-old snapshot cannot trigger a false alarm.
+ */
+async function fetchCurrentContributions(user, log) {
+  const token = userToken(user);
+  if (token) {
+    try {
+      return await fetchPrivateContributions(user, token, { force: true });
+    } catch (err) {
+      if (err.statusCode !== 401) throw err;
+      // Revoked or expired: retrying cannot help until the user signs in again.
+      log.warn?.(`GitHub rejected the token of ${user.login}; using public contributions.`);
+    }
+  }
+  return fetchPublicContributions(user.login, { force: true });
+}
+
 /** Current local hour (0-23) in an IANA timezone. */
 function localHour(timezone, now = new Date()) {
   try {
@@ -58,11 +76,7 @@ export async function runReminderPass(now = new Date(), log = console) {
 
     let result;
     try {
-      const token = userToken(user);
-      // Bypass the cache so a stale hour-old snapshot cannot trigger a false alarm.
-      result = token
-        ? await fetchPrivateContributions(user, token, { force: true })
-        : await fetchPublicContributions(user.login, { force: true });
+      result = await fetchCurrentContributions(user, log);
     } catch (err) {
       // No email was sent yet; release the claim so a later pass can retry.
       releaseReminder(user.id, today);
