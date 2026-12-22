@@ -136,3 +136,25 @@ export function computeStats(contributions, todayStr) {
     dailyAverageLastYear,
   };
 }
+
+const HOUR_MS = 60 * 60 * 1000;
+
+/**
+ * Statistics for a user whose timezone is unknown. Local dates run from UTC-12
+ * to UTC+14, so up to three calendar days are "today" somewhere. Use the latest
+ * one on which the current streak is alive: it ends only once a day without
+ * contributions is over everywhere.
+ * @param {Array<{date: string, count: number}>} contributions
+ * @param {Date} [now]
+ * @returns {ReturnType<typeof computeStats>}
+ */
+export function computeOngoingStats(contributions, now = new Date()) {
+  const dateAt = (hours) => new Date(now.getTime() + hours * HOUR_MS).toISOString().slice(0, 10);
+  const earliest = dateAt(-12);
+  let stats;
+  for (let today = dateAt(14); today >= earliest; today = addDays(today, -1)) {
+    stats = computeStats(contributions, today);
+    if (stats.currentStreak.length > 0) break;
+  }
+  return stats;
+}

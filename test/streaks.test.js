@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { computeStats, addDays, dayOfWeek } from '../src/streaks.js';
+import { computeStats, computeOngoingStats, addDays, dayOfWeek } from '../src/streaks.js';
 
 const TODAY = '2024-06-15';
 
@@ -150,4 +150,22 @@ test('empty input is handled gracefully', () => {
   assert.deepEqual(stats.topStreaks, []);
   assert.equal(stats.totalAllTime, 0);
   assert.deepEqual(stats.busiestDay, { date: null, count: 0 });
+});
+
+test('computeOngoingStats: an evening in the Americas is not a missed day', () => {
+  // 02:00 UTC on the 16th is still the 15th in Los Angeles, with hours to go.
+  const contributions = [day('2024-06-13', 1), day('2024-06-14', 1), day('2024-06-15', 0), day('2024-06-16', 0)];
+  assert.equal(computeOngoingStats(contributions, new Date('2024-06-16T02:00:00Z')).currentStreak.length, 2);
+});
+
+test('computeOngoingStats: contributions made on a later local date count', () => {
+  // 20:00 UTC on the 15th is already the 16th in Tokyo.
+  const contributions = [day('2024-06-14', 1), day('2024-06-15', 1), day('2024-06-16', 1)];
+  assert.equal(computeOngoingStats(contributions, new Date('2024-06-15T20:00:00Z')).currentStreak.length, 3);
+});
+
+test('computeOngoingStats: a streak ends once the empty day is over everywhere', () => {
+  const contributions = [day('2024-06-14', 1), day('2024-06-15', 0), day('2024-06-16', 0)];
+  assert.equal(computeOngoingStats(contributions, new Date('2024-06-16T11:59:00Z')).currentStreak.length, 1);
+  assert.equal(computeOngoingStats(contributions, new Date('2024-06-16T12:00:00Z')).currentStreak.length, 0);
 });
